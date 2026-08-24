@@ -55,6 +55,7 @@ AI does the heavy lifting. You set the standard. Use AI to do what you'd otherwi
 | [Testing](testing.md) | ✅ First draft |
 | [Playwright (E2E)](playwright.md) | ✅ First draft |
 | [Web Components & Storybook](web-components.md) | ✅ First draft |
+| [PowerShell](powershell.md) | ✅ First draft |
 
 ### Architecture
 
@@ -64,6 +65,7 @@ AI does the heavy lifting. You set the standard. Use AI to do what you'd otherwi
 | --- | --- |
 | [Azure Infrastructure](azure-infra.md) | ✅ First draft |
 | [Electron Desktop Apps](electron.md) | ✅ First draft |
+| [Docker & Compose](docker-compose.md) | ✅ First draft |
 
 ### Delivery
 
