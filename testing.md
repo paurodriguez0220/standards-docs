@@ -135,6 +135,33 @@ Rules:
 
 ---
 
+## Verify the Effect, Not the Report
+
+A tool reporting success is not evidence of success when the tool and the runtime read different sources.
+
+[Wire-Contract Pinning](#wire-contract-pinning) is this problem inside a test suite. The same failure happens in operations, and it is harder to spot there because nothing is red:
+
+| Reported | Reality |
+| --- | --- |
+| `docker compose ps` says `healthy` | Healthcheck runs *inside* the container's own namespace. Service was unreachable from the host and the LAN. |
+| `hass --script check_config` prints `use_x_forwarded_for: True [source configuration.yaml:45]` | Config had migrated to a storage backend. The running server ignored the file. Four fixes were applied against that output. |
+| Config check reports `valid` | A package with an invalid filename never loaded. Demoted to a warning nobody reads. |
+| `Compress-Archive` exits 0 | Databases were locked by running containers, so it skipped them. 60 MB of data produced a 42 KB archive. |
+
+Each looked like a passing check. Each was measuring the wrong thing.
+
+Rules:
+
+- **Assert the effect, not the acknowledgement.** "The API returned 200" is not "the record was written". "The backup command exited 0" is not "the data is in the archive".
+- **Verify from the position that matters.** A healthcheck inside a container answers "is the process alive", not "can anything reach it". Check from where the real consumer sits.
+- **Make the verification fail loudly.** A warning that does not stop anything is not a safeguard, it is a note excusing the bug. If a backup cannot be verified, delete it and throw -- keeping it is worse than having none, because it tells you that you are covered.
+- **When something is confirmed correct but behaves as though it is not, stop re-applying it.** Go and find out what the running process actually reads. Re-applying a setting that a tool already confirmed is how hours disappear.
+- **Prove recovery, not just capture.** An untested backup is a guess. Restore it somewhere disposable and start the application against it.
+
+The cost of getting this wrong is not a bug; it is confidence in something that is not true, which is what stops you looking.
+
+---
+
 ## Test Data
 
 - Tests own their data. Don't rely on pre-seeded data that can change.
@@ -160,5 +187,5 @@ Rules:
 - [Web Components & Storybook](web-components.md)
 
 ---
-*Maintained by paurodriguez0220 · Last updated: 2026-07-05*
+*Maintained by paurodriguez0220 · Last updated: 2026-08-28*
 *Standards: https://github.com/paurodriguez0220/standards-docs*
