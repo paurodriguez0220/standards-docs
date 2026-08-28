@@ -28,10 +28,11 @@ Repository and root directory names follow `{purpose}-{apptype}` where `{apptype
 | `-mcp` | Model Context Protocol server |
 | `-lib` | Reusable class library |
 | `-docs` | Documentation, standards, or reference repository |
+| `-desktop` | Desktop GUI app (Electron, Tauri) |
 
 If `{purpose}` is multiple words, separate them with underscores: `resume_matcher-console`, `price_sync-worker`.
 
-Examples: `billing-api`, `admin-web`, `soa-functions`, `jarvis-mcp`, `price_sync-worker`, `resume_matcher-console`, `standards-docs`.
+Examples: `billing-api`, `admin-web`, `soa-functions`, `jarvis-mcp`, `price_sync-worker`, `resume_matcher-console`, `standards-docs`, `claude_orchestrator-desktop`.
 
 ---
 
@@ -159,6 +160,19 @@ var pending = (await _db.Orders.ToListAsync())
     .Where(o => o.Status == OrderStatus.Pending);
 ```
 
+### Azure SQL Serverless Resiliency
+
+Always call `EnableRetryOnFailure()` when the target is an Azure SQL **serverless** tier. A serverless database auto-pauses when idle; the first connection after a pause throws a transient SQL error 40613 ("database is currently unavailable") while it resumes. Without retry-on-failure, that error surfaces as an unhandled exception on whatever request happened to hit it first.
+
+```csharp
+services.AddDbContext<AppDbContext>(options =>
+    options.UseSqlServer(connectionString,
+        sqlOptions => sqlOptions.EnableRetryOnFailure()));
+```
+
+- The execution strategy this enables also wraps startup `MigrateAsync()` calls — without it, a cold-start migration on a paused database fails the same way.
+- This applies to serverless specifically. Provisioned (always-on) Azure SQL doesn't need it, though it's harmless there too.
+
 ---
 
 ## C# / .NET
@@ -208,12 +222,32 @@ public Order GetOrder(int id)
 - Use `class` for entities with identity and mutable state.
 - `var` when the type is obvious from the right-hand side. Explicit type when it isn't.
 
+### Validation Attributes on Record DTOs
+
+For a positional `record` used as an ASP.NET Core request DTO, put data annotations directly on the constructor parameters — never on the record with a `[property: ...]` target.
+
+```csharp
+// Good — attribute targets the constructor parameter
+public record CreateOrderRequest([Required, MaxLength(100)] string CustomerName, int Quantity);
+
+// Bad — [property:] target throws InvalidOperationException at request time
+public record CreateOrderRequest([property: Required, MaxLength(100)] string CustomerName, int Quantity);
+```
+
+ASP.NET Core's model binder reads validation metadata from the constructor parameter, not the compiler-generated property, for positional records. The `[property:]` form compiles fine and passes code review, but throws at the first request that hits the endpoint — this doesn't get caught until integration/e2e testing, or production.
+
+`[Required]` only has an effect on value types (`int`, `decimal`, `Guid`, ...) when the parameter is nullable (`int?`). On a non-nullable value type, `[Required]` never fires — the type system already guarantees a value, and validation silently accepts the default (`0`, `Guid.Empty`) as valid.
+
 ### Exception Handling
 
 - Catch specific exceptions — not bare `catch (Exception)`.
 - Never swallow exceptions silently (`catch { }` is always wrong).
 - Custom exception types for domain errors: `OrderNotFoundException`, `InsufficientStockException`.
 - Let unhandled exceptions bubble to the global handler — don't catch-and-rethrow without adding context.
+
+### Application Insights Package Version
+
+`Microsoft.ApplicationInsights.AspNetCore` 2.x no-ops quietly when no connection string is configured — safe to register unconditionally, including in test environments. The 3.x package (built on OpenTelemetry) throws at startup if no connection string is present. Pin to 2.x, or register the 3.x package conditionally behind a config check, so local dev and test runs don't crash on missing telemetry config.
 
 ---
 
@@ -376,5 +410,5 @@ const splits = members.map((m, i) => ({
 - [Testing](testing.md)
 
 ---
-*Maintained by paurodriguez0220 · Last updated: 2026-06-19*
+*Maintained by paurodriguez0220 · Last updated: 2026-07-05*
 *Standards: https://github.com/paurodriguez0220/standards-docs*

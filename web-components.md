@@ -235,6 +235,57 @@ Rules:
 
 ---
 
+## TanStack Query
+
+### Retry Defaults
+
+Configure `retry` to skip 4xx responses. The library default retries a failed query 3 times with backoff — fine for a flaky 500 or a network blip, but for a 404 or 400 it turns an instant, correct error into several seconds of fake loading spinner before the error finally surfaces.
+
+```ts
+const queryClient = new QueryClient({
+  defaultOptions: {
+    queries: {
+      retry: (failureCount, error) => {
+        const status = (error as { status?: number }).status;
+        if (status !== undefined && status >= 400 && status < 500) return false;
+        return failureCount < 3;
+      },
+    },
+  },
+});
+```
+
+### Per-Entity In-Flight Mutation Tracking
+
+A single shared `useMutation` hook used across a list (e.g. one "delete row" mutation reused for every row) only exposes `isPending` / `variables` for the **most recent** call. Deriving a per-row disabled/spinner state from `mutation.isPending && mutation.variables === row.id` looks correct but breaks the moment two rows are actioned close together — the earlier row's spinner disappears when a second mutation starts, even though the first hasn't resolved.
+
+Track in-flight entity ids in component state instead:
+
+```tsx
+const [pendingIds, setPendingIds] = useState<Set<string>>(new Set());
+
+const deleteMutation = useMutation({
+  mutationFn: deleteRow,
+  onMutate: (id) => setPendingIds((prev) => new Set(prev).add(id)),
+  onSettled: (_data, _error, id) => {
+    setPendingIds((prev) => {
+      const next = new Set(prev);
+      next.delete(id);
+      return next;
+    });
+  },
+});
+
+// per row:
+const isRowPending = pendingIds.has(row.id);
+```
+
+Rules:
+- Add to the tracking set in `onMutate`, remove in `onSettled` — `onSettled` runs on both success and error, so the id is always cleared.
+- Never derive per-row pending state from a shared hook's `isPending`/`variables` — it only reflects the latest call.
+
+---
+
 ## Dual-Mode Modal Pattern
 
 When a modal handles both **add** and **edit** flows for the same entity, use a single component with an optional `initialValues` prop. The presence of `initialValues` switches the modal into edit mode.
@@ -294,5 +345,5 @@ When building for mobile PWA (iPhone 15+, 390×844 logical px):
 - [Design Patterns](design-patterns.md)
 
 ---
-*Maintained by paurodriguez0220 · Last updated: 2026-06-20*
+*Maintained by paurodriguez0220 · Last updated: 2026-07-05*
 *Standards: https://github.com/paurodriguez0220/standards-docs*

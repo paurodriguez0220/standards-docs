@@ -102,6 +102,27 @@ interface PricingStrategy {
 
 Replaces large `switch` or `if/else` blocks that would otherwise grow with each new case.
 
+### Config-Selected Implementation
+
+A startup-time variant of Strategy: pick which concrete implementation of an interface to register in DI based on configuration, rather than at runtime per call. Common for anything that talks to an external, paid, or environment-specific service.
+
+```csharp
+if (!string.IsNullOrEmpty(config["Email:ConnectionString"]))
+    services.AddSingleton<INotificationSender, AcsEmailSender>();
+else
+    services.AddSingleton<INotificationSender, LoggingNotificationSender>();
+
+services.AddSingleton<IImageStore>(sp =>
+    config["Images:Provider"] == "AzureBlob"
+        ? sp.GetRequiredService<AzureBlobImageStore>()
+        : sp.GetRequiredService<FileSystemImageStore>());
+```
+
+Rules:
+- Fail fast at startup when a selected provider's configuration is incomplete — e.g. `Images:Provider` is `AzureBlob` but the connection string is missing. Throw during DI registration or `IHostedService` startup, not on the first request.
+- The fallback (logging sender, local filesystem store) must log loudly that it's active — a warning at startup, not silence. A silent dev fallback running in production because a config key was typo'd is a production incident with no error to find.
+- Keep the decision in one place (`Program.cs` / composition root). Don't scatter `if (config[...])` checks through the implementations themselves.
+
 ### Observer / Event-Driven
 
 Use when one thing needs to notify others without knowing what they are.
@@ -153,5 +174,5 @@ Layered architecture, hexagonal ports, CQRS — applied because the pattern is p
 - [Testing](testing.md)
 
 ---
-*Maintained by paurodriguez0220 · Last updated: 2026-06-15*
+*Maintained by paurodriguez0220 · Last updated: 2026-07-05*
 *Standards: https://github.com/paurodriguez0220/standards-docs*

@@ -107,6 +107,34 @@ Rules:
 
 ---
 
+## Wire-Contract Pinning
+
+Every mutation to an API client (a new endpoint call, a changed method, a renamed route) needs a test that asserts the **exact URL path and HTTP method** against a mocked transport — not just that "the client function resolves" or "the page renders the right data."
+
+```ts
+it('updateOrder_sends_PATCH_to_orders_id', async () => {
+  // Arrange
+  const transport = mockTransport();
+
+  // Act
+  await orderClient.updateOrder('123', { status: 'shipped' });
+
+  // Assert
+  expect(transport.lastRequest).toMatchObject({ method: 'PATCH', url: '/api/orders/123' });
+});
+```
+
+Tests that mock the API-client *module* (e.g. `vi.mock('./order-client')`) and only assert on the data returned to the component cannot catch a wrong URL or wrong verb inside that client — the mock always returns whatever the test told it to, regardless of what the real client would have sent. A page test suite can be green at 100% while the client silently calls the wrong endpoint.
+
+This isn't theoretical: two wrong-URL/wrong-verb bugs shipped behind 158 green tests on a real project and were only caught by a live end-to-end run against the real backend.
+
+Rules:
+- Any test touching an API client mocks the transport (fetch/HTTP layer), not the client module itself, so the client's own request-building logic runs and is verified.
+- Assert method and full path, not just "was called."
+- Keep at least one E2E test per critical flow that hits a real (or realistic staging) backend — mocked-everywhere test suites cannot catch contract drift.
+
+---
+
 ## Test Data
 
 - Tests own their data. Don't rely on pre-seeded data that can change.
@@ -132,5 +160,5 @@ Rules:
 - [Web Components & Storybook](web-components.md)
 
 ---
-*Maintained by paurodriguez0220 · Last updated: 2026-06-18*
+*Maintained by paurodriguez0220 · Last updated: 2026-07-05*
 *Standards: https://github.com/paurodriguez0220/standards-docs*

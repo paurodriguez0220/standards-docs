@@ -83,6 +83,8 @@ Every HTTP response from a web-facing app should include:
 | `Referrer-Policy` | `strict-origin-when-cross-origin` |
 | `Content-Security-Policy` | Tailored per app — no blanket `unsafe-inline` |
 
+`no-referrer` is an acceptable stricter alternative to `strict-origin-when-cross-origin` when there's no need to pass any referrer information at all, even to the app's own origin.
+
 ---
 
 ## CORS
@@ -153,5 +155,5 @@ Every HTTP response from a web-facing app should include:
 - [Git Workflow](git-workflow.md)
 
 ---
-*Maintained by paurodriguez0220 · Last updated: 2026-06-15*
+*Maintained by paurodriguez0220 · Last updated: 2026-07-05*
 *Standards: https://github.com/paurodriguez0220/standards-docs*
